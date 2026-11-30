@@ -375,3 +375,92 @@ export function checkVoicing(spec, notes, prev) {
   const seen = new Set();
   return { issues: issues.filter((i) => (seen.has(i.text) ? false : seen.add(i.text))), valid: true };
 }
+
+const TENDENCY_NAMES = { 'leading tone': 'leading tone', seventh: '7th of the chord', suspension: 'suspension', aug6: 'augmented-6th note', tendency: 'tendency tone' };
+
+/**
+ * A hint for one chord in Practice mode that doesn't give the whole answer away.
+ * Level 1 gives up to two nudges (what to fix first, tendency tones to resolve,
+ * common tones to keep, which notes to use). Level 2 also names one note of the
+ * app's solution, for the selected voice if it is still wrong there.
+ * @param {object} o
+ * @param {Array} o.spec               from buildSpec
+ * @param {Array} o.notes              [bass, tenor, alto, soprano]; upper voices may be null
+ * @param {{spec, midis}|null} o.prev  the user's previous chord, if written and valid
+ * @param {Array|null} o.solution      the app's notes for this chord [bass, tenor, alto, soprano]
+ * @param {number} o.level             1 or 2
+ * @param {number} o.voice             the selected voice (1 tenor, 2 alto, 3 soprano)
+ * @param {string} [o.system]          note-name system
+ * @returns {{ nudges: string[], reveal: {voice, note, text}|null, done: boolean }}
+ */
+export function practiceHint({ spec, notes, prev, solution, level = 1, voice = 3, system = 'english' }) {
+  const name = (n) => noteName(n, system);
+  const midis = notes.map((n) => (n ? midi(n) : null));
+  const complete = midis.every((m) => m != null);
+  const nudges = [];
+  let done = false;
+
+  if (complete) {
+    const { issues } = checkVoicing(spec, notes, prev);
+    const errors = issues.filter((i) => i.level === 'error');
+    const warns = issues.filter((i) => i.level === 'warn');
+    if (!errors.length && !warns.length) done = true;
+    else nudges.push(`Fix this first: ${(errors[0] ?? warns[0]).text}`);
+  }
+
+  if (!done && prev) {
+    // Tendency tones in the previous chord must resolve by step.
+    for (const v of [3, 2, 1]) {
+      const from = entryFor(prev.spec, prev.midis[v]);
+      if (!from?.tendency) continue;
+      const step = from.tendency > 0 ? 1 : 6;
+      const to = spec.find((e) => (((e.note.letter - from.note.letter) % 7) + 7) % 7 === step);
+      if (!to) continue;
+      const ok = midis[v] != null && pc(notes[v]) === to.pc && Math.sign(midis[v] - prev.midis[v]) === from.tendency && Math.abs(midis[v] - prev.midis[v]) <= 2;
+      if (ok) continue;
+      nudges.push(`The ${VOICES[v].toLowerCase()} had ${name(from.note)}, the ${TENDENCY_NAMES[from.kind] ?? 'tendency tone'}: let it ${from.tendency > 0 ? 'rise' : 'fall'} by step to ${name(to.note)}.`);
+    }
+    // Common tones stay in the same voice.
+    const curPcs = new Set(spec.map((e) => e.pc));
+    for (const v of [3, 2, 1]) {
+      const from = entryFor(prev.spec, prev.midis[v]);
+      if (!from || from.tendency || !curPcs.has(from.pc) || midis[v] === prev.midis[v]) continue;
+      nudges.push(`${name(from.note)} is in both chords: keep it in the ${VOICES[v].toLowerCase()}, on the same note.`);
+    }
+    // No shared note and the bass moves by step: the upper voices go the other way.
+    const prevPcs = new Set(prev.spec.map((e) => e.pc));
+    const dB = midis[0] - prev.midis[0];
+    if (![...curPcs].some((x) => prevPcs.has(x)) && dB !== 0 && Math.abs(dB) <= 2) {
+      nudges.push(`No note is shared with the previous chord and the bass moves ${dB > 0 ? 'up' : 'down'}: move soprano, alto and tenor ${dB > 0 ? 'down' : 'up'} to the nearest chord notes.`);
+    }
+  }
+
+  if (!done) {
+    // Which notes to use, and which one to double.
+    const bassEntry = entryFor(spec, midis[0]);
+    const ORDER = ['root', 'third', 'fifth', 'seventh'];
+    const rank = (e) => (ORDER.includes(e.member) ? ORDER.indexOf(e.member) : 9);
+    const sorted = [...spec].sort((a, b) => rank(a) - rank(b));
+    const others = sorted.filter((e) => e !== bassEntry && e.required);
+    const optional = sorted.filter((e) => e !== bassEntry && !e.required);
+    let text = `This chord is ${sorted.map((e) => name(e.note)).join(' – ')}. The bass sings ${name(bassEntry.note)}`;
+    if (others.length) text += `, so the upper voices need ${others.map((e) => name(e.note)).join(' and ')}`;
+    if (optional.length) text += ` (and usually ${optional.map((e) => name(e.note)).join(' and ')})`;
+    if (spec.length < 4) {
+      const best = spec.filter((e) => !e.tendency).sort((a, b) => a.doubleCost - b.doubleCost)[0];
+      if (best) text += `; the best note to double is ${name(best.note)} (the ${MEMBER_NAMES[best.member] ?? 'bass note'})`;
+    }
+    nudges.push(`${text}.`);
+  }
+
+  let reveal = null;
+  if (level >= 2 && solution) {
+    const wrong = (v) => midis[v] == null || midis[v] !== midi(solution[v]);
+    const v = wrong(voice) ? voice : [3, 2, 1].find(wrong);
+    if (v != null) {
+      const note = solution[v];
+      reveal = { voice: v, note, text: `The app's solution has ${name(note)}${note.octave} in the ${VOICES[v].toLowerCase()}.` };
+    }
+  }
+  return { nudges: nudges.slice(0, 2), reveal, done };
+}

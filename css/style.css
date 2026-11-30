@@ -259,6 +259,9 @@ input.invalid, textarea.invalid { border-color: var(--bad) !important; box-shado
   @media (max-width: 1600px) {
     .layout .score-bar { gap: 4px; }
     .layout .score-bar button { padding-left: 7px; padding-right: 7px; }
+  }
+  /* Practice keeps its word on wide screens; on narrower ones only the icon fits */
+  @media (max-width: 1360px) {
     .layout .score-bar #practice-toggle span { display: none; }
   }
   .keyboard-panel { padding: 10px 12px; }
@@ -299,9 +302,9 @@ input.invalid, textarea.invalid { border-color: var(--bad) !important; box-shado
 
   /* Right column: the selected tab */
   .pane-panels .tab-panels { gap: 10px; }
-  body.learning .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
-  body.learning .pane-visual { order: 1; }
-  body.learning .pane-input { display: none; }
+  /* Learn: its own page. Only the Learn panel, centred, with room to read. */
+  body.learning .layout { grid-template-columns: minmax(0, 1fr); }
+  body.learning .pane-panels { width: 100%; max-width: 1180px; margin: 0 auto; }
 }
 
 .panel {
@@ -603,7 +606,18 @@ body.quick-editing .footer { padding-bottom: 300px; }
 }
 
 /* ---------------------------------------------------------------- Learn tab */
-.learning .strip, .learning .card-global, .learning .card-result, .learning .quick-edit { display: none !important; }
+/* Learn is a page of its own: nothing from the decoder (score, keyboard, chord cards, piece) shows. */
+.learning .pane-visual, .learning .pane-input, .learning .card-global, .learning .quick-edit,
+.learning .tabs-title { display: none !important; }
+.learning .tab-panels > :not(.learn-panel) { display: none !important; }
+/* Hint box in Practice mode */
+.hint-box ul { margin: 6px 0 0; padding-left: 1.2em; }
+.hint-box li { margin: 2px 0; line-height: 1.45; }
+.hint-reveal { margin-top: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; }
+/* Practice card at the top of the Learn page */
+.learn-box.practice-box { border-color: var(--accent); background: var(--accent-soft); }
+.practice-box .row { margin-top: 4px; }
+.back-to-learn { margin-top: 8px; }
 .learn-panel.active { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
 .learn-panel h2 { font-size: 1.5rem; }
 .learn-panel h3 { font-family: var(--serif); font-weight: 600; font-size: 1.1rem; margin: 0 0 8px; }
