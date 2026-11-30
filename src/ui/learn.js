@@ -134,7 +134,8 @@ export function initLearn({ root, names, soundOn, openInDecoder, startRealizatio
         <ol class="lesson-list">${cards}</ol>
         <div class="learn-side">
           <section class="learn-box practice-box">
-            <h3>Practice: write the voices yourself</h3>
+            <h3>Practice: write the voices yourself <span class="wip-badge">Work in progress</span></h3>
+            <p class="wip-note" role="note"><strong>🚧 Work in progress.</strong> Practice mode is still being fixed and may not work as expected yet. The lessons and quizzes above work as normal.</p>
             <p class="hint">Pick a bass line. It opens in the score with Practice mode on: write soprano, alto and tenor, press <em>Check my voices</em> for feedback, and use <em>💡 Hint</em> when you're stuck (it doesn't give the whole answer away). You get a grade at the end.</p>
             <ul class="exercise-list realize-list">${realize}</ul>
             ${hasScore() ? '<div class="row"><button class="ghost strong" data-action="practice-score">Practice on my own score</button></div>' : ''}
