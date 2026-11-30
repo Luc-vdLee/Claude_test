@@ -40,7 +40,7 @@ const PARTS = [
   ['voicePanel', 'Voice leading (SATB)'],
   ['keyboard', 'Piano keyboard'],
   ['sound', 'Sound: Play, voices and Loop'],
-  ['practice', 'Practice mode'],
+  ['practice', 'Practice mode (work in progress)'],
   ['scoreSettings', 'Score settings'],
   ['print', 'Print / PDF'],
   ['exercises', 'Exercises'],
@@ -840,6 +840,9 @@ function renderKeyboardFor(model) {
   });
 }
 
+/** Practice mode is being reworked: say so wherever it is reached. */
+const WIP_NOTE = '<p class="wip-note" role="note"><strong>🚧 Work in progress.</strong> Practice mode (writing the voices, Check my voices, Hint and the grade) is still being fixed and may not work as expected yet.</p>';
+
 function renderPractice(model) {
   const el = $('voice-leading');
   const p = state.practice;
@@ -900,6 +903,7 @@ function renderPractice(model) {
   }
 
   el.innerHTML = `
+    ${WIP_NOTE}
     <div class="practice-tools">
       <div class="segmented" id="practice-voice" role="radiogroup" aria-label="Voice to write">${voiceButtons}</div>
       <div class="segmented small" id="practice-acc" aria-label="Accidental for the selected note">

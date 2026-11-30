@@ -705,3 +705,30 @@ body.quick-editing .footer { padding-bottom: 300px; }
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
 }
 .problem-note[hidden] { display: none; }
+
+/* Practice mode is a work in progress: a visible notice wherever it is reached. */
+.wip-note {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--warn);
+  border-left-width: 4px;
+  border-radius: 8px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.wip-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  border: 1px solid var(--warn);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+  white-space: nowrap;
+}
