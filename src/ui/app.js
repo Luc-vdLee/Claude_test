@@ -3,7 +3,7 @@ import { makeKey, KEY_TONICS, KEY_SIGNATURES, signatureAcc, signatureSpec, keyNa
 import { parseFigures, figureLines } from '../theory/figures.js';
 import { decode } from '../theory/decode.js';
 import { chordSymbolText, numeralText } from '../theory/chord.js';
-import { voiceProgression, tendenciesOf, checkVoicing, explainVoicings, VOICES } from '../theory/voicing.js';
+import { voiceProgression, tendenciesOf, checkVoicing, explainVoicings, practiceHint, VOICES } from '../theory/voicing.js';
 import { parseLine, formatItem } from '../theory/line.js';
 import { suggestFigures } from '../theory/rule.js';
 import { buildVoices, layoutBars, barTicks, DURATION_TICKS, DURATION_NAMES } from '../theory/score.js';
@@ -63,7 +63,7 @@ const defaults = () => ({
   target: { type: 'append' }, // or { type: 'edit' | 'insert', index }
   draft: null, // the new-chord inputs, kept while editing another chord
   suggestion: null, // explanation of the last suggested figures
-  practice: { on: false, voice: 3, sel: null, showSolution: false, checked: false },
+  practice: { on: false, voice: 3, sel: null, showSolution: false, checked: false, hint: null, hinted: [] },
   exerciseId: null,
   learnTask: null, // id of the Learn realization this exercise belongs to
   exerciseName: 'Exercise 1',
@@ -150,6 +150,8 @@ function openExercise(x) {
   state.learnTask = d.learnTask ?? null;
   backToAppend();
   state.practice.sel = null;
+  state.practice.hint = null;
+  state.practice.hinted = [];
   state.previewChoice = [];
 }
 
@@ -291,6 +293,7 @@ function practiceResults(model) {
       const user = userNotes(e, si);
       const bass = v.notes?.[0];
       const complete = !!bass && user.slice(1).every(Boolean);
+      const before = prev;
       let result = null;
       if (complete) {
         const notes = [bass, user[1], user[2], user[3]];
@@ -299,7 +302,7 @@ function practiceResults(model) {
       } else {
         prev = null;
       }
-      steps.push({ event: i, stage: si, complete, result, bass, user });
+      steps.push({ event: i, stage: si, complete, result, bass, user, prev: before });
     });
   });
   return steps;
@@ -866,18 +869,22 @@ function renderPractice(model) {
     } else if (p.checked) {
       table += '<div class="callouts"><div class="callout">Fill in soprano, alto and tenor to check this chord.</div></div>';
     }
+    table += hintHTML(sel, solution);
   }
 
   let summary = '';
   const task = state.learnTask && REALIZATIONS_BY_ID[state.learnTask];
   if (task) {
-    const statuses = steps.map(stepStatus);
+    // A chord you needed a hint for is worth half a point at most, as in the quizzes.
+    const hinted = new Set(p.hinted ?? []);
+    const statuses = steps.map((s) => (stepStatus(s) === 'ok' && hinted.has(`${s.event}:${s.stage}`) ? 'warn' : stepStatus(s)));
     const percent = realizationGrade(statuses);
     const allWritten = steps.length > 0 && steps.every((s) => s.complete);
     if (p.checked && allWritten) learn.recordRealization(task.id, percent);
     summary += `<div class="callout learn-task"><strong>Learn: ${esc(task.title)}</strong> · ${p.checked
-      ? (allWritten ? `Grade: <strong>${percent}%</strong> (✓ = 1 point, warning = ½, error = 0)` : `Grade so far: ${percent}%. Write every chord to get your final grade.`)
-      : 'Write soprano, alto and tenor for every chord, then press <em>Check my voices</em> for your grade.'}</div>`;
+      ? (allWritten ? `Grade: <strong>${percent}%</strong> (✓ = 1 point, warning or hint = ½, error = 0)` : `Grade so far: ${percent}%. Write every chord to get your final grade.`)
+      : 'Write soprano, alto and tenor for every chord, then press <em>Check my voices</em> for your grade.'}
+      <div class="back-to-learn"><button class="ghost" data-back-learn="1">← Back to Learn</button></div></div>`;
   }
   if (p.checked) {
     const complete = steps.filter((s) => s.complete);
@@ -903,6 +910,7 @@ function renderPractice(model) {
     ${table}
     <div class="row practice-actions">
       <button id="practice-check" class="${p.checked ? 'toggle' : 'ghost strong'}" aria-pressed="${p.checked}">${p.checked ? 'Checking ✓' : 'Check my voices'}</button>
+      <button id="practice-hint" class="ghost" ${sel && !p.showSolution && hintLevel(sel) < 2 ? '' : 'disabled'} title="A nudge for this chord, without the whole answer">💡 ${hintLevel(sel) === 1 ? 'Show one note' : 'Hint'}</button>
       <button id="practice-solution" class="toggle" aria-pressed="${p.showSolution}">Show solution</button>
     </div>
     ${summary}
@@ -913,6 +921,29 @@ function renderPractice(model) {
     previous: prevStep ? [prevStep.bass, ...prevStep.user.slice(1)].map((n) => (n ? midi(n) : null)) : [],
     onKey: sel ? placeFromKey : undefined,
   });
+}
+
+/** How far the hint for this chord step has gone: 0 none, 1 nudges, 2 nudges and one note. */
+function hintLevel(step) {
+  const h = state.practice.hint;
+  return step && h && h.event === step.event && h.stage === step.stage ? h.level : 0;
+}
+
+/** The hint box for the selected chord step in Practice mode. */
+function hintHTML(sel, solution) {
+  const level = hintLevel(sel);
+  if (!level || state.practice.showSolution) return '';
+  const spec = solution?.spec;
+  if (!spec || !sel.bass) return '';
+  const h = practiceHint({
+    spec, notes: [sel.bass, ...sel.user.slice(1)], prev: sel.prev, solution: solution.notes,
+    level, voice: state.practice.voice, system: sys(),
+  });
+  const items = h.done ? ['Your voices already work here. Nothing to fix in this chord.'] : h.nudges;
+  const reveal = h.reveal
+    ? `<div class="hint-reveal">${esc(h.reveal.text)} <button class="ghost" data-hint-use="${h.reveal.voice}">Put it in</button></div>`
+    : '';
+  return `<div class="callout hint-box"><strong>💡 Hint</strong><ul>${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${reveal}</div>`;
 }
 
 /**
@@ -1484,6 +1515,20 @@ function bind() {
       update();
     } else if (b.id === 'practice-check') { p.checked = !p.checked; update(); }
     else if (b.id === 'practice-solution') { p.showSolution = !p.showSolution; update(); }
+    else if (b.dataset.backLearn) { state.settings.tab = 'learn'; update(); renderTabs(); }
+    else if (b.id === 'practice-hint' && p.sel) {
+      const level = hintLevel(p.sel);
+      p.hint = { event: p.sel.event, stage: p.sel.stage, level: Math.min(2, level + 1) };
+      const k = `${p.sel.event}:${p.sel.stage}`;
+      p.hinted = [...new Set([...(p.hinted ?? []), k])];
+      update();
+    } else if (b.dataset.hintUse && p.sel) {
+      const model = compute();
+      const note = model.voiced[p.sel.event]?.[p.sel.stage]?.notes?.[Number(b.dataset.hintUse)];
+      if (note) setUserNote(p.sel.event, p.sel.stage, Number(b.dataset.hintUse), { ...note });
+      p.hint = null; // one note per hint, so the answer is never given away by repeated presses
+      update();
+    }
     else if (b.dataset.goto) {
       const [event, stage] = b.dataset.goto.split(':').map(Number);
       p.sel = { event, stage };
@@ -1646,6 +1691,17 @@ const learn = initLearn({
   soundOn: () => state.settings.show.sound && sound.soundAvailable(),
   openInDecoder,
   startRealization,
+  hasScore: () => state.progression.some((e) => !e.rest),
+  practiceScore: () => {
+    backToAppend();
+    state.settings.show.practice = true;
+    state.practice.on = true;
+    const first = compute().practice[0];
+    if (!state.practice.sel && first) state.practice.sel = { event: first.event, stage: first.stage };
+    state.settings.tab = 'score';
+    update();
+    renderTabs();
+  },
 });
 
 bind();

@@ -33,7 +33,7 @@ function loadProgress() {
  * @param {(ex:{keySpec, bass, figures}) => void} opts.openInDecoder
  * @param {(r:object) => void} opts.startRealization
  */
-export function initLearn({ root, names, soundOn, openInDecoder, startRealization }) {
+export function initLearn({ root, names, soundOn, openInDecoder, startRealization, hasScore = () => false, practiceScore = () => {} }) {
   let progress = loadProgress();
   // view: { name: 'home' } | { name: 'lesson', id } | { name: 'quiz', ... } | { name: 'result', ... }
   let view = { name: 'home' };
@@ -133,15 +133,16 @@ export function initLearn({ root, names, soundOn, openInDecoder, startRealizatio
       <div class="learn-grid">
         <ol class="lesson-list">${cards}</ol>
         <div class="learn-side">
+          <section class="learn-box practice-box">
+            <h3>Practice: write the voices yourself</h3>
+            <p class="hint">Pick a bass line. It opens in the score with Practice mode on: write soprano, alto and tenor, press <em>Check my voices</em> for feedback, and use <em>💡 Hint</em> when you're stuck (it doesn't give the whole answer away). You get a grade at the end.</p>
+            <ul class="exercise-list realize-list">${realize}</ul>
+            ${hasScore() ? '<div class="row"><button class="ghost strong" data-action="practice-score">Practice on my own score</button></div>' : ''}
+          </section>
           <section class="learn-box">
             <h3>Tests</h3>
             <div class="test-row"><span><strong>Mixed test</strong><small>20 questions from all lessons${progress.mixed ? ` · best ${progress.mixed.best}%` : ''}</small></span><button class="ghost strong" data-action="mixed">Start</button></div>
             <div class="test-row"><span><strong>Review my mistakes</strong><small>${progress.mistakes.length ? `${progress.mistakes.length} question${progress.mistakes.length === 1 ? '' : 's'} you got wrong; a right answer clears it` : 'Nothing to review yet'}</small></span><button class="ghost strong" data-action="review" ${progress.mistakes.length ? '' : 'disabled'}>Start</button></div>
-          </section>
-          <section class="learn-box">
-            <h3>Realize in four parts</h3>
-            <p class="hint">Opens the bass line in the Score with Practice mode on. Write soprano, alto and tenor, then press <em>Check my voices</em> to get a grade.</p>
-            <ul class="exercise-list realize-list">${realize}</ul>
           </section>
           <p class="hint"><button class="linklike" data-action="reset">Reset my progress</button></p>
         </div>
@@ -351,6 +352,7 @@ export function initLearn({ root, names, soundOn, openInDecoder, startRealizatio
     else if (act === 'mixed') startQuiz({ lessons: LESSONS, title: 'Mixed test', mixed: true, length: 20 });
     else if (act === 'review') startQuiz({ review: true, title: 'Review my mistakes' });
     else if (act === 'hint') { view.hinted = true; render(); }
+    else if (act === 'practice-score') practiceScore();
     else if (act === 'hear') hear(view.questions[view.index]);
     else if (act === 'next') next();
     else if (act === 'retry') retry();
